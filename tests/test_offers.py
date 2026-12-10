@@ -13,3 +13,8 @@ def test_sorts_by_request_time_and_preserves_ties():
 
 def test_empty_waitlist():
     assert offer_candidates([]) == ()
+
+
+def test_filters_entries_on_either_side_of_cutoff():
+    entries = [Entry("Ada", 599), Entry("Lin", 601)]
+    assert offer_candidates(entries, since=600) == ("Lin",)
