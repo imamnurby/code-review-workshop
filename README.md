@@ -1,4 +1,4 @@
-# Workshop waitlist code review
+# Hands-on: Reviewing Code with a Custom Codex Skill
 
 Review a proposed change to the waitlist for a workshop with limited places.
 The [contract](docs/contract.md) describes eligibility and offer ordering.
