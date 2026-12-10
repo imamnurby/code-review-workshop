@@ -26,28 +26,17 @@ python -m pip install -r requirements-demo.txt
    git diff workshop/baseline HEAD -- waitlist/ tests/
    ```
 
-2. Run the preparation script with the virtual environment active.
-
-   ```bash
-   bash .agents/skills/custom-review/scripts/prepare-review.sh
-   echo "Preparation exit status: $?"
-   ```
-
-   The script prints and saves the context and diagnostics in `.review-demo/preparation.txt`.
-   Status `0` means the checks passed.
-   Status `1` means a check reported a diagnostic or test failure. Continue to the review with that evidence.
-   Status `2` means preparation could not complete. Read the terminal output and fix the execution problem before reviewing.
-
-3. Start `codex` and send this prompt.
+2. With the virtual environment active, start `codex` and send this prompt.
 
    ```text
    Use $custom-review to review the cutoff change against workshop/baseline.
-   Inspect git diff workshop/baseline HEAD -- waitlist/ tests/ and read docs/contract.md.
-   Use .review-demo/preparation.txt and leave the application files unchanged.
-   Verify any suspected behavior change with a small reproducer when feasible.
    ```
 
-4. Write your review. For each finding, identify the changed line, explain who is affected, and include the expected and observed behavior.
+   The skill runs preparation and saves the context and diagnostics in `.review-demo/preparation.txt`.
+   It continues on status `0` or `1`, so a tool diagnostic or test failure can inform the review.
+   If preparation cannot complete, Codex reports the blocker.
+
+3. Write your review. For each finding, identify the changed line, explain who is affected, and include the expected and observed behavior.
    Keep tool diagnostics in the check summary.
    Bring your findings to the debrief.
 
@@ -56,22 +45,25 @@ python -m pip install -r requirements-demo.txt
 ```mermaid
 flowchart LR
     Git["Baseline tag and PR checkout"] --> Prepare["Preparation script"]
+    Skill["custom-review skill"] --> Prepare
     Prepare --> Context["Compare Python functions and find call sites"]
     Prepare --> Checks["Run Ruff, isort, and pytest"]
     Context --> Report["Preparation report"]
     Checks --> Report
-    Report --> Review["Codex review with custom-review"]
+    Report --> Review["Codex review"]
     Rules["Waitlist contract and review guidelines"] --> Review
     Review --> Evidence["Scope a reproducer and write findings"]
 ```
 
-### Preparation runs before Codex
+### The skill starts with preparation
 
-The [preparation script](.agents/skills/custom-review/scripts/prepare-review.sh) resolves `workshop/baseline` and the checked-out commit (`HEAD`).
+When you invoke `$custom-review`, Codex runs the [preparation script](.agents/skills/custom-review/scripts/prepare-review.sh).
+The script resolves `workshop/baseline` and the checked-out commit (`HEAD`).
 It checks for tracked changes under `waitlist/` and `tests/` so the report describes committed exercise code.
 It attempts both the context collector and the required checks, then writes their output and exit statuses to `.review-demo/preparation.txt`.
 The first two lines of that report identify the baseline and the commit reviewed.
-If you switch branches or make a commit, rerun preparation for the new checkout.
+Each skill invocation regenerates the report for the current checkout.
+You can also run `bash .agents/skills/custom-review/scripts/prepare-review.sh` directly to troubleshoot preparation.
 
 | File | What it does |
 | --- | --- |

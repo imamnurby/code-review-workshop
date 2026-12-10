@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Attempt both preparation stages before Codex starts.
+# Attempt both preparation stages before reviewing the change.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 2
 if [ "$#" -gt 1 ]; then
