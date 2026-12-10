@@ -18,6 +18,8 @@ source .venv/bin/activate
 python -m pip install -r requirements-demo.txt
 ```
 
+For a returning checkout, run `git switch feature/offer-cutoff` and reactivate the virtual environment.
+
 ## Review the pull request
 
 1. Read the [pull request](https://github.com/imamnurby/cs3227-code-review-hands-on/pull/1), the contract, and the scoped diff.
@@ -26,15 +28,18 @@ python -m pip install -r requirements-demo.txt
    git diff workshop/baseline HEAD -- waitlist/ tests/
    ```
 
-2. With the virtual environment active, start `codex` and send this prompt.
+2. From the repository root with the virtual environment active, start `codex`.
+   A fresh checkout may ask you to confirm folder trust.
+   Use `/skills` to find `custom-review` if needed, then send this prompt.
 
    ```text
    Use $custom-review to review the cutoff change against workshop/baseline.
    ```
 
-   The skill runs preparation and saves the context and diagnostics in `.review-demo/preparation.txt`.
-   It continues on status `0` or `1`, so a tool diagnostic or test failure can inform the review.
-   If preparation cannot complete, Codex reports the blocker.
+   The skill instructs Codex to run preparation before investigating.
+   The script writes its context and diagnostics to `.review-demo/preparation.txt`.
+   Status `1` can mean a diagnostic or test failure that informs the review.
+   Status `2` means preparation did not complete and the review should stop.
 
 3. Write your review. For each finding, identify the changed line, explain who is affected, and include the expected and observed behavior.
    Keep tool diagnostics in the check summary.
@@ -44,45 +49,66 @@ python -m pip install -r requirements-demo.txt
 
 ```mermaid
 flowchart LR
-    Git["Baseline tag and PR checkout"] --> Prepare["Preparation script"]
-    Skill["custom-review skill"] --> Prepare
-    Prepare --> Context["Compare Python functions and find call sites"]
-    Prepare --> Checks["Run Ruff, isort, and pytest"]
-    Context --> Report["Preparation report"]
+    Change["Committed change and baseline"] --> Prepare["Preparation script"]
+    Config["Trusted project configuration"] --> Prepare
+    Prepare --> Functions["List changed Python files and functions"]
+    Prepare --> Checks["Attempt required checks"]
+    Functions --> Report["Preparation report"]
     Checks --> Report
     Report --> Review["Codex review"]
-    Rules["Waitlist contract and review guidelines"] --> Review
-    Review --> Evidence["Scope a reproducer and write findings"]
+    Rules["Project guidelines and contract"] --> Review
+    Review <--> Tools["On-demand context tools"]
+    Review --> Findings["Findings with supporting evidence"]
 ```
 
-### The skill starts with preparation
+### Configure the project
 
-When you invoke `$custom-review`, Codex runs the [preparation script](.agents/skills/custom-review/scripts/prepare-review.sh).
-The script resolves `workshop/baseline` and the checked-out commit (`HEAD`).
-It checks for tracked changes under `waitlist/` and `tests/` so the report describes committed exercise code.
-It attempts both the context collector and the required checks, then writes their output and exit statuses to `.review-demo/preparation.txt`.
-The first two lines of that report identify the baseline and the commit reviewed.
-Each skill invocation regenerates the report for the current checkout.
-You can also run `bash .agents/skills/custom-review/scripts/prepare-review.sh` directly to troubleshoot preparation.
+[review-config.toml](.agents/skills/custom-review/review-config.toml) specifies source directories, test directories, search scope, documentation, the baseline, and the required tool commands.
+[AGENTS.md](AGENTS.md) and the [review guidelines](.agents/skills/custom-review/references/review-guidelines.md) capture what to prioritise and what behaviour to preserve.
+The [waitlist contract](docs/contract.md) defines the expected behaviour.
 
-| File | What it does |
-| --- | --- |
-| [collect-context.py](.agents/skills/custom-review/scripts/collect-context.py) | Uses Git to find added or modified Python files under `waitlist/`. It parses the old and current source into syntax trees, compares top-level functions, and looks for matching call names in tracked application and test files. |
-| [run-checks.sh](.agents/skills/custom-review/scripts/run-checks.sh) | Runs each check in the active Python environment and records its result. Ruff checks configured lint rules, isort checks import order, and pytest runs the existing tests. |
-| [pyproject.toml](pyproject.toml) and [requirements-demo.txt](requirements-demo.txt) | Configure the tools and pin the packages used in the exercise. |
+Use configuration, rules, and scripts from a trusted project revision.
+The workflow defaults to `origin/main` and refuses to proceed if the review changes its skill, instructions, or configured protected files.
+Do not launch an unverified skill from an untrusted checkout.
+Even when the configured commands are trusted, tests can execute code under review, so use an isolated environment for untrusted changes.
 
-The collector matches call names as written in the source.
-Aliases and dynamic calls can be missed, and unrelated calls can share a name.
-Use these matches as places to inspect and confirm their relevance in the code.
+### Run required preparation
 
-### The review uses the contract
+[prepare-review.py](.agents/skills/custom-review/scripts/prepare-review.py) resolves the base and checked-out commit, lists changed Python files and functions, and attempts all configured checks.
+[run-checks.py](.agents/skills/custom-review/scripts/run-checks.py) records each command and its diagnostics.
+The configuration declares which exit codes mean reported issues for each check.
+The skill asks Codex to invoke preparation.
+Once invoked, the script controls the mandatory steps.
 
-The [custom-review skill](.agents/skills/custom-review/SKILL.md) tells Codex to check that the report matches the review target, inspect the scoped diff, and reproduce suspected behavior problems when possible.
-[AGENTS.md](AGENTS.md) and the [review guidelines](.agents/skills/custom-review/references/review-guidelines.md) describe what to prioritize and how to report findings.
-The [waitlist contract](docs/contract.md) defines the expected behavior.
-Compare that contract with the implementation in [waitlist/offers.py](waitlist/offers.py) and the cases covered by [tests/test_offers.py](tests/test_offers.py).
+You can run the same preparation directly for troubleshooting.
 
-When a requirement depends on a boundary, derive an expected result from the contract and exercise the values on both sides and at the boundary.
-Record the command, expected result, and observed result so someone else can repeat the check.
-A passing pytest run shows that the cases in the current suite passed.
-The review decides which additional cases matter for the proposed change.
+```bash
+python .agents/skills/custom-review/scripts/prepare-review.py
+cat .review-demo/preparation.txt
+```
+
+### Choose additional context
+
+During investigation, the reviewer chooses which question to ask [code-context.py](.agents/skills/custom-review/scripts/code-context.py).
+These commands can also be run independently.
+
+```bash
+python .agents/skills/custom-review/scripts/code-context.py changed-functions --base workshop/baseline
+python .agents/skills/custom-review/scripts/code-context.py find-callers offer_candidates
+python .agents/skills/custom-review/scripts/code-context.py find-definition Entry
+python .agents/skills/custom-review/scripts/code-context.py find-related-tests offer_candidates
+```
+
+Caller and test searches return syntactic matches from tracked Python files.
+Use the resulting locations to inspect the original code.
+Aliases and dynamic dispatch may be missed, and unrelated symbols can share a name.
+A test that mentions a symbol still needs to be checked for relevant coverage.
+The reviewer can then run a small check to establish the actual behaviour and explain it in the [structured review output](.agents/skills/custom-review/SKILL.md).
+
+### Adapt the skill to another Python project
+
+Copy the skill directory, update the configuration to name your project paths, baseline, documentation, required checks, and protected tool settings, and replace the review guidelines with your requirements.
+Keep these changes in the trusted branch before reviewing a change.
+If your trusted branch has a different name, pass `--trusted-ref` to the scripts and tell Codex which trusted revision to use.
+The scripts use Python 3.11 or newer and its standard library.
+Run the verification suite separately with `python -m pytest -q verification`.
