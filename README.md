@@ -10,8 +10,8 @@ Run `codex login` if needed.
 On Windows, use WSL for the Bash commands below.
 
 ```bash
-git clone https://github.com/imamnurby/code-review-workshop.git
-cd code-review-workshop
+git clone https://github.com/imamnurby/cs3227-code-review-hands-on.git
+cd cs3227-code-review-hands-on
 git switch --track origin/feature/offer-cutoff
 python3 -m venv .venv
 source .venv/bin/activate
@@ -20,7 +20,7 @@ python -m pip install -r requirements-demo.txt
 
 ## Review the pull request
 
-1. Read the [pull request](https://github.com/imamnurby/code-review-workshop/pulls), the contract, and the scoped diff.
+1. Read the [pull request](https://github.com/imamnurby/cs3227-code-review-hands-on/pulls), the contract, and the scoped diff.
 
    ```bash
    git diff workshop/baseline HEAD -- waitlist/ tests/
