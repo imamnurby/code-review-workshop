@@ -22,10 +22,13 @@ For a returning checkout, run `git switch feature/offer-cutoff` and reactivate t
 
 ## Review the pull request
 
+The review compares the checked-out cutoff branch (`HEAD`) with the starter commit `0ab6541c0d472ad2d00397e7510db860c1ff3cb8`.
+The starter commit contains the waitlist code before the cutoff feature, and the skill uses it as the default comparison point.
+
 1. Read the [pull request](https://github.com/imamnurby/cs3227-code-review-hands-on/pull/1), the contract, and the scoped diff.
 
    ```bash
-   git diff workshop/baseline HEAD -- waitlist/ tests/
+   git diff 0ab6541c0d472ad2d00397e7510db860c1ff3cb8 HEAD -- waitlist/ tests/
    ```
 
 2. From the repository root with the virtual environment active, start `codex`.
@@ -33,7 +36,7 @@ For a returning checkout, run `git switch feature/offer-cutoff` and reactivate t
    Use `/skills` to find `custom-review` if needed, then send this prompt.
 
    ```text
-   Use $custom-review to review the cutoff change against workshop/baseline.
+   Use $custom-review to review the cutoff change against the starter commit.
    ```
 
    The skill instructs Codex to run preparation before investigating.
@@ -93,7 +96,7 @@ During investigation, the reviewer chooses which question to ask [code-context.p
 These commands can also be run independently.
 
 ```bash
-python .agents/skills/custom-review/scripts/code-context.py changed-functions --base workshop/baseline
+python .agents/skills/custom-review/scripts/code-context.py changed-functions
 python .agents/skills/custom-review/scripts/code-context.py find-callers offer_candidates
 python .agents/skills/custom-review/scripts/code-context.py find-definition Entry
 python .agents/skills/custom-review/scripts/code-context.py find-related-tests offer_candidates

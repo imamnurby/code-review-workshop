@@ -1,5 +1,6 @@
 [review]
-default_base = "workshop/baseline"
+# Starter commit before the cutoff feature.
+default_base = "0ab6541c0d472ad2d00397e7510db860c1ff3cb8"
 protected_paths = ["AGENTS.md", "pyproject.toml", "requirements-demo.txt", "docs/contract.md"]
 
 [context]
